@@ -24,6 +24,13 @@ rm -rf customfeeds/packages/net/{*alist,chinadns-ng,dns2socks,dns2tcp,lucky,sing
 rm -rf customfeeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang customfeeds/packages/lang/golang
 
+# node - prebuilt Node 24 (nxhack), falling back to Node 22 (ImmortalWrt)
+rm -rf customfeeds/packages/lang/node/node
+node_mirror="https://raw.githubusercontent.com/xuanranran/feeds_packages_lang_node_node/refs/heads/main"
+mkdir -p customfeeds/packages/lang/node/node/scripts
+curl -fsSL "$node_mirror/Makefile" > customfeeds/packages/lang/node/node/Makefile
+curl -fsSL "$node_mirror/scripts/resolve.py" > customfeeds/packages/lang/node/node/scripts/resolve.py
+
 # Docker
 rm -rf customfeeds/luci/applications/luci-app-dockerman
 git clone https://github.com/sbwml/luci-app-dockerman -b openwrt-25.12 customfeeds/luci/applications/luci-app-dockerman
@@ -85,9 +92,6 @@ git clone https://$github/sbwml/kmod_packages_net_coova-chilli customfeeds/packa
 mkdir -p package/kernel/nat46/patches
 curl -s $mirror/openwrt/patch/packages-patches/nat46/102-fix-build-with-kernel-6.18.patch > package/kernel/nat46/patches/102-fix-build-with-kernel-6.18.patch
 
-# openvswitch
-sed -i '/ovs_kmod_openvswitch_depends/a\\t\ \ +kmod-sched-act-sample \\' customfeeds/packages/net/openvswitch/Makefile
-
 # rtpengine
 curl -s $mirror/openwrt/patch/packages-patches/rtpengine/901-fix-build-for-linux-6.18.patch > customfeeds/telephony/net/rtpengine/patches/901-fix-build-for-linux-6.18.patch
 
@@ -128,10 +132,7 @@ cp -f $GITHUB_WORKSPACE/data/patches/quectel-cm/030-gcc16.patch customfeeds/pack
 
 sed -i '/^CONFIG_PAGE_POOL=y$/a CONFIG_SHORTCUT_FE=y' target/linux/rockchip/armv8/config-6.18
 
-# libnftnl
-rm -rf package/libs/libnftnl/patches
-# nftables
-rm -rf package/network/utils/nftables/patches
+# Preserve ImmortalWrt fullcone patches; hook-base.sh adds BCM support.
 
 # del packages
 rm -rf customfeeds/packages/net/onionshare-cli
