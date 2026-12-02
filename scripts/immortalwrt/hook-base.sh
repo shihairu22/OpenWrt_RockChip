@@ -11,11 +11,19 @@ sed -i 's/-flto=auto/-flto=jobserver/g' include/package.mk
 curl -s $mirror/openwrt/patch/generic-25.12/0005-kernel-Add-support-for-llvm-clang-compiler.patch | patch -p1
 patch --batch --forward -p1 < ../data/patches/kernel/0006-build-kernel-add-out-of-tree-kernel-config.patch
 
+# Optional driver and media packages for the matching board profiles
+patch --batch --forward --fuzz=0 -p1 < "$GITHUB_WORKSPACE/data/patches/r76s/001-rockchip-device-rootfs-packages.patch" || exit 1
+install -D -m 0644 "$GITHUB_WORKSPACE/data/patches/r76s/tcp-brutal.mk" \
+    package/kernel/tcp-brutal/Makefile || exit 1
+
 # add source mirror
 sed -i '/"@OPENWRT": \[/a\\t\t"https://source.cooluc.com",' scripts/projectsmirrors.json
 
 # attr no-mold
 sed -i '/PKG_BUILD_PARALLEL/aPKG_BUILD_FLAGS:=no-mold' customfeeds/packages/utils/attr/Makefile
+
+# r8125: disable Energy Efficient Ethernet by default
+patch --batch --forward -p1 < "$GITHUB_WORKSPACE/data/patches/r8125/001-disable-eee-by-default.patch"
 
 # Realtek Wireless driver - RTL8822CS & RTL8852AU
 # rtl8822cs is a fork carrying the linux 6.18.x / backports 7.2 build fixes
@@ -45,7 +53,11 @@ mkdir -p package/utils/util-linux/patches
 curl -s https://raw.githubusercontent.com/sbwml/package_utils_util-linux/refs/heads/openwrt-25.12/patches/0001-ntfs-use-ntfs3-for-read-write-filesystem.patch > package/utils/util-linux/patches/0002-ntfs-use-ntfs3-for-read-write-filesystem.patch
 
 # Shortcut Forwarding Engine
-git clone https://$gitea/sbwml/shortcut-fe package/emortal/shortcut-fe
+if ! bash "$GITHUB_WORKSPACE/scripts/clone-cooluc.sh" \
+    "https://$gitea/sbwml/shortcut-fe" \
+    "https://$github/gitbruc/shortcut-fe" package/emortal/shortcut-fe; then
+    exit 1
+fi
 
 # Patch FireWall 4
 rm -rf package/network/config/firewall4/patches
@@ -55,8 +67,7 @@ mkdir -p package/network/config/firewall4/patches
 cp -f "$GITHUB_WORKSPACE/data/patches/firewall4/999-01-firewall4-add-fullcone-support.patch" package/network/config/firewall4/patches/999-01-firewall4-add-fullcone-support.patch
 # bcm fullcone
 cp -f "$GITHUB_WORKSPACE/data/patches/firewall4/999-02-firewall4-add-bcm-fullconenat-support.patch" package/network/config/firewall4/patches/999-02-firewall4-add-bcm-fullconenat-support.patch
-# fix flow offload
-curl -s $mirror/openwrt/patch/firewall4/firewall4_patches/001-fix-fw4-flow-offload.patch > package/network/config/firewall4/patches/001-fix-fw4-flow-offload.patch
+# firewall4 now collects lower and layer 3 devices for flow offloading upstream.
 # add custom nft command support
 curl -s $mirror/openwrt/patch/firewall4/100-openwrt-firewall4-add-custom-nft-command-support.patch | patch -p1
 # fw4 - github mirror
@@ -196,11 +207,11 @@ pushd target/linux/generic/backport-6.18
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0008-net-tcp_bbr-v2-adjust-skb-tx.in_flight-upon-split-in.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0009-net-tcp-add-new-ca-opts-flag-TCP_CONG_WANTS_CE_EVENT.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0010-net-tcp-re-generalize-TSO-sizing-in-TCP-CC-module-AP.patch
-    curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0011-net-tcp-add-fast_ack_mode-1-skip-rwin-check-in-tcp_f.patch
+    install -m 0644 "$GITHUB_WORKSPACE/data/patches/kernel/010-bbr3-0011-net-tcp-add-fast_ack_mode-1-skip-rwin-check-in-tcp_f.patch" . || exit 1
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0012-net-tcp_bbr-v2-record-app-limited-status-of-TLP-repa.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0013-net-tcp_bbr-v2-inform-CC-module-of-losses-repaired-b.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0014-net-tcp_bbr-v2-introduce-is_acking_tlp_retrans_seq-i.patch
-    curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0015-tcp-introduce-per-route-feature-RTAX_FEATURE_ECN_LOW.patch
+    install -m 0644 "$GITHUB_WORKSPACE/data/patches/kernel/010-bbr3-0015-tcp-introduce-per-route-feature-RTAX_FEATURE_ECN_LOW.patch" . || exit 1
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0016-net-tcp_bbr-v3-update-TCP-bbr-congestion-control-mod.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0017-net-tcp_bbr-v3-ensure-ECN-enabled-BBR-flows-set-ECT-.patch
     curl -Os $mirror/openwrt/patch/kernel-6.18/bbr3/010-bbr3-0018-tcp-export-TCPI_OPT_ECN_LOW-in-tcp_info-tcpi_options.patch
